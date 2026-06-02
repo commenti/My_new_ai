@@ -11,31 +11,28 @@ permissions:
 jobs:
   extract-zip:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Find and extract all ZIP files
+      - name: Extract ZIPs and delete originals
+        shell: bash
         run: |
-          ZIP_FILES=$(find . -name "*.zip" -not -path "./.git/*")
-          if [ -z "$ZIP_FILES" ]; then
-            echo "Koi ZIP nahi mili."
-            exit 0
-          fi
-          for ZIP in $ZIP_FILES; do
-            DEST_DIR="${ZIP%.zip}"
-            mkdir -p "$DEST_DIR"
-            unzip -o "$ZIP" -d "$DEST_DIR"
+          find . -name "*.zip" -not -path "./.git/*" | while read ZIP; do
+            DEST="${ZIP%.zip}"
+            mkdir -p "$DEST"
+            unzip -o "$ZIP" -d "$DEST"
             rm -f "$ZIP"
-            echo "Extracted and deleted: $ZIP"
+            echo "Done: $ZIP -> $DEST"
           done
 
       - name: Commit and push
+        shell: bash
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet && echo "Nothing to commit." && exit 0
+          git status
+          git diff --cached --quiet && exit 0
           git commit -m "chore: auto-extracted ZIP and removed original [skip ci]"
           git push
