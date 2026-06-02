@@ -3,10 +3,10 @@ name: Auto Extract and Delete ZIP
 on:
   push:
     paths:
-      - '**.zip'   # sirf tab trigger ho jab koi ZIP push ho
+      - '**.zip'
 
 permissions:
-  contents: write  # commit/push ke liye
+  contents: write
 
 jobs:
   extract-zip:
@@ -18,39 +18,24 @@ jobs:
 
       - name: Find and extract all ZIP files
         run: |
-          # Repo me saare .zip dhundo
           ZIP_FILES=$(find . -name "*.zip" -not -path "./.git/*")
-
           if [ -z "$ZIP_FILES" ]; then
-            echo "Koi ZIP nahi mili, kuch kaam nahi."
+            echo "Koi ZIP nahi mili."
             exit 0
           fi
-
           for ZIP in $ZIP_FILES; do
-            echo "Extracting: $ZIP"
-            # ZIP ke naam se same folder banao (bina extension ke)
             DEST_DIR="${ZIP%.zip}"
             mkdir -p "$DEST_DIR"
             unzip -o "$ZIP" -d "$DEST_DIR"
-            echo "Extracted to: $DEST_DIR"
-
-            # Original ZIP delete karo
             rm -f "$ZIP"
-            echo "Deleted: $ZIP"
+            echo "Extracted and deleted: $ZIP"
           done
 
-      - name: Commit and push extracted files
+      - name: Commit and push
         run: |
-          git config user.name  "github-actions[bot]"
+          git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-
           git add -A
-
-          # Agar kuch change nahi hua to skip karo
-          if git diff --cached --quiet; then
-            echo "Nothing to commit."
-            exit 0
-          fi
-
-          git commit -m "chore: auto-extracted ZIP files and removed originals [skip ci]"
+          git diff --cached --quiet && echo "Nothing to commit." && exit 0
+          git commit -m "chore: auto-extracted ZIP and removed original [skip ci]"
           git push
