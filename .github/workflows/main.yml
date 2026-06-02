@@ -1,54 +1,56 @@
-name: Unzip MyDrive and Cleanup
+name: Auto Extract and Delete ZIP
 
 on:
-  workflow_dispatch: # Manual run के लिए
   push:
     paths:
-      - 'MyDrive.zip'
-      - '**/MyDrive.zip'
+      - '**.zip'   # sirf tab trigger ho jab koi ZIP push ho
+
+permissions:
+  contents: write  # commit/push ke liye
 
 jobs:
-  unzip:
+  extract-zip:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
 
     steps:
-      - name: Checkout repository
+      - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Install unzip tool
-        run: sudo apt-get update && sudo apt-get install -y unzip
-
-      - name: Extract MyDrive.zip
+      - name: Find and extract all ZIP files
         run: |
-          if [ -f "MyDrive.zip" ]; then
-            echo "Extracting MyDrive.zip..."
-            unzip -o MyDrive.zip -d.
-          else
-            echo "MyDrive.zip not found, skipping."
+          # Repo me saare .zip dhundo
+          ZIP_FILES=$(find . -name "*.zip" -not -path "./.git/*")
+
+          if [ -z "$ZIP_FILES" ]; then
+            echo "Koi ZIP nahi mili, kuch kaam nahi."
             exit 0
           fi
 
-      - name: Delete original MyDrive.zip
-        run: |
-          rm -f MyDrive.zip
-          echo "Original zip deleted."
+          for ZIP in $ZIP_FILES; do
+            echo "Extracting: $ZIP"
+            # ZIP ke naam se same folder banao (bina extension ke)
+            DEST_DIR="${ZIP%.zip}"
+            mkdir -p "$DEST_DIR"
+            unzip -o "$ZIP" -d "$DEST_DIR"
+            echo "Extracted to: $DEST_DIR"
 
-      - name: Extract any nested zips
-        run: |
-          find. -maxdepth 2 -type f -name "*.zip" | while read zipfile; do
-            echo "Found nested: $zipfile - extracting..."
-            unzip -o "$zipfile" -d "$(dirname "$zipfile")"
-            rm -f "$zipfile"
+            # Original ZIP delete karo
+            rm -f "$ZIP"
+            echo "Deleted: $ZIP"
           done
 
-      - name: Commit extracted files
+      - name: Commit and push extracted files
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
           git add -A
-          if! git diff --staged --quiet; then
-            git commit -m "Auto: Extract MyDrive.zip and remove archive"
-            git push
+
+          # Agar kuch change nahi hua to skip karo
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+            exit 0
           fi
+
+          git commit -m "chore: auto-extracted ZIP files and removed originals [skip ci]"
+          git push
