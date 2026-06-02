@@ -1,0 +1,39 @@
+name: Auto Extract and Delete ZIP
+
+on:
+  push:
+    paths:
+      - '**.zip'
+
+permissions:
+  contents: write
+
+jobs:
+  extract-zip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Extract ZIPs and delete originals
+        shell: bash
+        run: |
+          find . -name "*.zip" -not -path "./.git/*" | while read ZIP; do
+            DEST="${ZIP%.zip}"
+            mkdir -p "$DEST"
+            unzip -o "$ZIP" -d "$DEST"
+            rm -f "$ZIP"
+            echo "Done: $ZIP -> $DEST"
+          done
+
+      - name: Commit and push
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: auto-extracted ZIP and removed original [skip ci]"
+          git push
+
